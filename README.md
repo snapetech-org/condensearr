@@ -205,3 +205,9 @@ If the VLM backend fails to load (missing package or wrong API), the pipeline fa
 ## Security scanning
 
 Run scripts/security-scan-local.sh for local Semgrep Community Edition and applicable Trivy scans. Public GitHub Actions workflows run these scans on changes and weekly, alongside any existing CodeQL workflow. See docs/security-scanning.md for offline setup and updates. Run scripts/install-security-hooks.sh once to enable the staged Semgrep pre-commit hook.
+
+### Watch a condensed replay without seeing the result first
+
+Run `python3 condensearr.py recording.mp4 --spoiler-free --target-minutes 20 --lead-in 3 --out-dir replays`. The target is approximate. Additional lead-in can lengthen the cut. Each run creates a neutral MP4 name, removes original chapters and metadata, and saves a matching *.replay.json timing map for IPTV Tunerr's DVR replay tab. Select the cut, map and original there to switch to the full recording at the current play.
+
+Keep the original unchanged alongside the cut. Scores visible or audible during the game remain in the recording. Disable automatic thumbnails on third-party library servers.

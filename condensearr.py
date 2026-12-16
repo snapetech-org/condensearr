@@ -71,6 +71,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -483,6 +484,7 @@ class RenderConfig:
     container: str = "mkv"
     threads: int = 0  # 0 = ffmpeg default (auto)
     parallel_jobs: int = 0  # 0 = auto (cpu_count)
+    neutral_replay: bool = False
 
 
 @dataclass
@@ -918,6 +920,8 @@ def _encode_one_segment(
     ]
     if render.threads > 0:
         cmd.extend(["-threads", str(render.threads)])
+    if render.neutral_replay:
+        cmd.extend(["-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1"])
     cmd.append(str(part))
     run(cmd, capture=True)
 
@@ -965,7 +969,20 @@ def render_concat_segments(input_path: Path, segs: List[Tuple[float, float]], ou
         "-c", "copy",
         str(out_path),
     ]
+    if render.neutral_replay:
+        cmd2[2] = "-n"
+        cmd2[-1:-1] = ["-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1", "-metadata", "title=Sports replay"]
     run(cmd2, capture=True)
+    if render.neutral_replay:
+        # Use actual muxed lengths. Audio padding may extend each cut.
+        elapsed = 0.0
+        steps = []
+        for part, (start, end) in zip(part_paths, segs):
+            steps.append({"at": round(elapsed, 6), "source": start, "end": end})
+            elapsed += ffprobe_duration(part)
+        with out_path.with_suffix(".replay.json").open("x", encoding="utf-8") as dest:
+            json.dump({"schema": "ng-replay-v1", "fullBytes": input_path.stat().st_size,
+                       "cutBytes": out_path.stat().st_size, "segments": steps}, dest, allow_nan=False)
 
 
 def make_preview_frame(input_path: Path, out_png: Path, *, t: float) -> None:
@@ -1179,6 +1196,8 @@ def main() -> int:
     ap.add_argument("input", type=str, help="Input video file path (local).")
     ap.add_argument("--config", type=str, default="", help="JSON config path; default from CONDENSEARR_CONFIG env if set.")
     ap.add_argument("--target-minutes", type=float, default=None, help="Target output length in minutes (optional). If omitted, variable-length: remove low-action only (no fixed length).")
+    ap.add_argument("--spoiler-free", action="store_true", help="Generate a neutral MP4 and a local IPTV Tunerr replay timing map.")
+    ap.add_argument("--lead-in", type=float, default=3, help="Extra seconds before each action in spoiler-free mode (0 to 30).")
     ap.add_argument("--out", type=str, default="", help="Output file path.")
     ap.add_argument("--out-dir", type=str, default="", help="Output directory (filename = input stem + .condensed.<ext>). For Arr/Tdarr.")
     ap.add_argument("--min-duration", type=float, default=0, help="Skip if source duration < this many seconds (exit 0). For Arr filters.")
@@ -1237,7 +1256,15 @@ def main() -> int:
             x, y, w, h = [int(x.strip()) for x in args.clock_roi.split(",")]
             cfg.ocr.clock_roi = Roi(x=x, y=y, w=w, h=h)
 
-    if args.out:
+    if args.spoiler_free:
+        if args.out or not 0 <= args.lead_in <= 30:
+            ap.error("Use --out-dir and a lead-in between 0 and 30 seconds for spoiler-free output.")
+        out_dir = Path(args.out_dir).expanduser().resolve() if args.out_dir else input_path.parent
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / ("replay-" + uuid.uuid4().hex + ".mp4")
+        cfg.render.neutral_replay = True
+        cfg.render.container = "mp4"
+    elif args.out:
         out_path = Path(args.out).expanduser().resolve()
     elif args.out_dir:
         out_dir = Path(args.out_dir).expanduser().resolve()
@@ -1435,6 +1462,8 @@ def main() -> int:
             mode = "fused"
 
         segs = cutlists[mode]
+        if args.spoiler_free:
+            segs = merge_segments(pad_segments(segs, args.lead_in, 0, duration), 0)
 
         eprint(f"Cutlist lengths (sec): action={total_len(cutlists['action']):.1f}, clock={total_len(cutlists['clock']):.1f}, fused={total_len(cutlists['fused']):.1f}")
         targ = f" target={cfg.combine.target_minutes*60:.1f}s" if cfg.combine.target_minutes > 0 else " (variable-length, no target)"
