@@ -1,5 +1,15 @@
 # Condensearr
 
+<p align="center">
+  <a href="https://github.com/snapetech-org/condensearr/actions/workflows/publish-container.yml"><img src="https://github.com/snapetech-org/condensearr/actions/workflows/publish-container.yml/badge.svg" alt="Container build status"></a>
+  <a href="https://github.com/snapetech-org/condensearr/releases/latest"><img src="https://img.shields.io/github/v/release/snapetech-org/condensearr?sort=date&amp;label=version&amp;color=007ec6" alt="Latest release"></a>
+  <a href="#docker"><img src="https://img.shields.io/badge/docker-condensearr-007ec6?logo=docker&amp;logoColor=white" alt="docker condensearr"></a>
+  <br>
+  <a href="#install"><img src="https://img.shields.io/badge/CLI-install-4269a5" alt="CLI install"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-de5a32" alt="license MIT"></a>
+  <a href="https://github.com/snapetech-org/condensearr/issues"><img src="https://img.shields.io/badge/support-issues-5865F2?logo=github&amp;logoColor=white" alt="support issues"></a>
+</p>
+
 **Condensearr** turns long sports (and similar) recordings into shorter condensed cuts by keeping high-action segments and dropping low-action stretches. It fuses video motion, audio (loudness, onsets, whistle-like peaks), and optional scorebug OCR into one cutlist and encodes a single output file.
 
 - **Local only** — processes files you already have; no streaming, no DRM bypass.
